@@ -1,0 +1,52 @@
+x-db: &db
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: ${POSTGRES_DB:-news_db}
+  PGUSER: ${POSTGRES_USER:-news_user}
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Missing password in .env}
+x-ready: &ready
+  test: ["CMD", "python", "-c", "import time,os;assert time.time()-os.stat('/tmp/news-ready').st_mtime < 90"]
+  interval: 5s
+  timeout: 5s
+  start_period: 90s
+  retries: 5
+services:
+  writer:
+    build: {context: ., dockerfile: streaming/Dockerfile, target: writer}
+    environment: *db
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+    healthcheck: *ready
+    restart: on-failure:5
+    stop_grace_period: 45s
+  consumer:
+    build: {context: ., dockerfile: streaming/Dockerfile, target: consumer}
+    environment:
+      <<: *db
+      NLP_MODEL: ${NLP_MODEL:-tfidf}
+      NEWS_BATCH: ${NEWS_BATCH:-16}
+    volumes:
+      - ./models/nlp-v2:/models/nlp-v2:ro
+    depends_on:
+      writer: {condition: service_healthy}
+    healthcheck: *ready
+    restart: on-failure:5
+    stop_grace_period: 50s
+  dashboard:
+    build: {context: ., dockerfile: streaming/Dockerfile, target: dashboard}
+    environment: *db
+    depends_on:
+      writer: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    volumes:
+      - ./models/nlp-v2:/models/nlp-v2:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health',timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+    restart: on-failure:5

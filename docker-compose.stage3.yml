@@ -1,0 +1,10 @@
+services:
+  trainer:
+    build:
+      context: ./ml
+    environment:
+      HF_HOME: /data/hf-cache
+    volumes:
+      - ./data:/data
+      - ./models:/models
+    profiles: [ml]

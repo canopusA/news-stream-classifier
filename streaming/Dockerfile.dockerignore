@@ -1,0 +1,10 @@
+**
+!ml/
+!ml/*.py
+!ml/requirements.txt
+!producer/
+!producer/main.py
+!streaming/
+!streaming/*.py
+**/__pycache__/
+**/*.pyc

@@ -1,0 +1,8 @@
+numpy==1.26.4
+scipy==1.12.0
+scikit-learn==1.5.2
+joblib==1.4.2
+nltk==3.9.1
+gensim==4.3.3
+transformers==4.52.4
+safetensors==0.5.3
